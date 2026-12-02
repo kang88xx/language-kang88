@@ -3,19 +3,30 @@ import Base from '../../layouts/Base.astro';
 import { NAV } from '../../ui/nav.ts';
 import { getCollection } from 'astro:content';
 import cal from '../../../content/zh/calendar.json';
+import type { SrcData } from '../../../scripts/zh-import.ts';
 const [lessons, vocab, fixes] = await Promise.all([getCollection('zhLessons'), getCollection('zhVocab'), getCollection('zhFixes')]);
 const p = cal.progress;
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 // 달마다 att 의 키와 빈 배열이 달라 JSON 추론 타입으로는 다룰 수 없으므로 모양을 직접 적는다
-interface Month { name: string; blanks: number; days: number; att: Record<string, number>; abs: number[]; cancel: number[]; pp: number[]; rp: number[]; undated?: number[] }
+interface Month { key: string; name: string; blanks: number; days: number; att: Record<string, number>; abs: number[]; cancel: number[]; pp: number[]; rp: number[]; undated?: number[] }
 const months = cal.months as unknown as Month[];
+const byRound = new Map(lessons.map((entry) => [entry.data.n, entry]));
+const recordedByDate = new Map<string, number[]>();
+for (const month of months) {
+  for (const n of month.undated ?? []) {
+    const lesson = byRound.get(n);
+    if (lesson) recordedByDate.set(lesson.data.date, [...(recordedByDate.get(lesson.data.date) ?? []), n]);
+  }
+}
+const { terms = [] } = cal as { terms?: SrcData['TERMS'] };
+const renewal = terms.length > 1 ? terms.at(-1) : undefined;
 const cls = (m: Month, d: number) => {
   const att = m.att[String(d)];
   if (att) return ['att', att] as const;
-  if (m.abs.includes(d)) return ['abs', '결'] as const;
-  if (m.cancel.includes(d)) return ['cancel', '휴'] as const;
-  if (m.pp.includes(d)) return ['pp', '연'] as const;
-  if (m.rp.includes(d)) return ['rp', '정'] as const;
+  if (m.abs.includes(d)) return ['abs', '결석'] as const;
+  if (m.cancel.includes(d)) return ['cancel', '휴강'] as const;
+  if (m.pp.includes(d)) return ['pp', '일반연기'] as const;
+  if (m.rp.includes(d)) return ['rp', '정규연기'] as const;
   return ['', ''] as const;
 };
 const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b.date.localeCompare(a.date) || b.n - a.n).slice(0, 3);
@@ -31,6 +42,7 @@ const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b
       <span class="eyebrow">나의 수업</span>
       <h2 id="course-title">맛있는 비즈니스 중국어 <span>LEVEL 4</span></h2>
       <p class="small muted">{p.start} ~ {p.end}</p>
+      {renewal && <p class="small">재등록 수강권 · {renewal.start} 시작 · {p.done - renewal.first + 1} / {p.total - renewal.first + 1}회</p>}
       <div class="progress-label"><span><strong>{p.done}</strong> / {p.total}회</span><span>진도 {p.pct}%</span></div>
       <progress value={p.done} max={p.total} aria-label={`수업 진도 ${p.pct}%`}>{p.pct}%</progress>
     </div>
@@ -59,17 +71,35 @@ const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b
   </section>
 
   <section class="dashboard-section" aria-labelledby="attendance-title">
-    <div class="section-head"><h2 id="attendance-title">출석 달력</h2><span class="small muted">수업의 발자취</span></div>
-    <div class="legend"><span><i style="background:var(--blue-cont)"></i>출석(회차)</span><span><i style="background:var(--red-cont)"></i>결석</span><span><i style="background:var(--surface-3)"></i>휴강</span><span><i style="background:var(--yellow-cont)"></i>연기</span></div>
+    <div class="section-head"><h2 id="attendance-title">출석 달력</h2></div>
+    <p class="small muted">회차를 누르면 수업 기록이 열립니다. 공식 출석일을 확인 중인 수업은 강사평 수신일에 점선으로 표시합니다.</p>
+    <div class="legend"><span><i style="background:var(--blue-cont)"></i>공식 출석일</span><span><i class="record-key"></i>강사평 수신일</span><span><i style="background:var(--red-cont)"></i>결석</span><span><i style="background:var(--surface-3)"></i>휴강</span><span><i style="background:var(--yellow-cont)"></i>연기</span></div>
     <div class="cal-months">
-      {months.map((m) => (
+      {[...months].reverse().map((m) => (
         <div class="cal"><h3>{m.name}</h3>
           <div class="cal-grid">
             {WD.map((w) => <span class="wd">{w}</span>)}
             {Array.from({ length: m.blanks }, () => <span class="d blank"></span>)}
-            {Array.from({ length: m.days }, (_, i) => { const d = i + 1; const [c, label] = cls(m, d); return <span class={`d ${c}`} title={`${d}일${label ? ` · ${label}` : ''}`}>{c === 'att' ? label : d}</span>; })}
+            {Array.from({ length: m.days }, (_, i) => {
+              const day = i + 1;
+              const date = `${m.key}-${String(day).padStart(2, '0')}`;
+              const [status, label] = cls(m, day);
+              const recorded = recordedByDate.get(date) ?? [];
+              const rounds = status === 'att' ? [label, ...recorded] : recorded;
+              return <div class:list={['d', status, { recorded: recorded.length && !status }]} data-date={date}>
+                <time datetime={date} title={`${date} ${status === 'att' ? '출석' : label}`.trim()}>{day}</time>
+                {rounds.map((n) => {
+                  const lesson = byRound.get(n);
+                  const pending = n !== m.att[day];
+                  const description = pending ? '강사평 수신일 · 공식 출석일 미확인' : '공식 출석일';
+                  const name = `${date} ${description} · ${n}회 수업 기록`;
+                  return lesson
+                    ? <a href={`/zh/lessons/#${lesson.id}`} class:list={['round', { pending }]} aria-label={name} title={name}>{n}회</a>
+                    : <span>{n}회</span>;
+                })}
+              </div>;
+            })}
           </div>
-          {!!m.undated?.length && <p class="small muted">출석일 미확인 · {m.undated.map((n) => `${n}회`).join(', ')}</p>}
         </div>
       ))}
     </div>

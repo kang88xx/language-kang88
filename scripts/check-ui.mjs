@@ -78,6 +78,50 @@ console.log(`페이지 ${routes.length}개 × 폭 ${WIDTHS.length}개`);
   await t.close();
 }
 
+// 출석일 미확인 수업도 기록일에 표시되고 회차별 원문으로 이동한다.
+{
+  const content = join(dirname(dist), 'content', 'zh');
+  const calendar = JSON.parse(readFileSync(join(content, 'calendar.json'), 'utf8'));
+  const lessons = readdirSync(join(content, 'lessons')).filter((name) => name.endsWith('.json')).map((name) => ({
+    id: name.slice(0, -5),
+    ...JSON.parse(readFileSync(join(content, 'lessons', name), 'utf8')),
+  }));
+  const pendingRounds = new Set(calendar.months.flatMap((month) => month.undated ?? []));
+  const pendingLessons = lessons.filter((lesson) => pendingRounds.has(lesson.n));
+  const t = await open(375);
+  await t.go('/zh/');
+  for (const lesson of pendingLessons) {
+    const where = `중국어 달력 ${lesson.n}회`;
+    const link = t.page.locator(`.cal-grid a[href="/zh/lessons/#${lesson.id}"]`);
+    const exists = await link.count() === 1;
+    expect(exists && await link.isVisible(), where, '기록일 달력에서 수업 링크를 찾을 수 없음');
+    if (!exists) continue;
+    const label = await link.getAttribute('aria-label') ?? '';
+    expect(label.includes('수업 기록') && label.includes(`${lesson.n}회`) && label.includes(lesson.date), where, '기록 날짜와 회차가 접근성 이름에 없음');
+    const day = link.locator('xpath=ancestor::*[@data-date][1]');
+    expect(await day.getAttribute('data-date') === lesson.date, where, '수업 기록일과 달력 날짜가 다름');
+    const month = calendar.months.find((entry) => entry.key === lesson.date.slice(0, 7));
+    const confirmed = month?.att[String(Number(lesson.date.slice(-2)))];
+    expect(await day.evaluate((el) => el.classList.contains('att')) === Boolean(confirmed), where, '공식 출석과 미확인 기록의 표시가 구분되지 않음');
+  }
+  // 같은 날 여러 수업과 최신 수업은 각각 클릭하여 해당 기록이 펼쳐지는지 확인한다.
+  const latest = [...lessons].sort((a, b) => b.n - a.n)[0];
+  const targets = lessons.filter((lesson) => lesson.n === latest?.n || lessons.some((other) => other.n !== lesson.n && other.date === lesson.date));
+  for (const lesson of targets) {
+    await t.go('/zh/');
+    const link = t.page.locator(`.cal-grid a[href="/zh/lessons/#${lesson.id}"]`);
+    const exists = await link.count() === 1;
+    expect(exists, `달력 이동 ${lesson.n}회`, '회차별 링크가 없음');
+    if (!exists) continue;
+    await link.click();
+    await t.page.waitForURL(`**/zh/lessons/#${lesson.id}`);
+    const record = t.page.locator(`details[id="${lesson.id}"]`);
+    expect(await record.evaluate((el) => el.open) && (await record.locator('summary').textContent()).includes(`${lesson.n}회`), `달력 이동 ${lesson.n}회`, '해당 수업 기록이 펼쳐지지 않음');
+  }
+  expect(t.errors.length === 0, '중국어 달력', `콘솔 오류: ${t.errors.join(' | ')}`);
+  await t.close();
+}
+
 // ── 2) 복습: 단어 카드 → 정답 → 평가
 console.log('복습 흐름');
 const farFuture = (ids) => Object.fromEntries(ids.map((id) => [id, { itemId: id, due: Date.now() + 365 * DAY, interval: 30, ease: 2.5, reps: 3, lapses: 0 }]));
