@@ -3,10 +3,12 @@ import Base from '../../layouts/Base.astro';
 import Search from '../../ui/Search.astro';
 import Empty from '../../ui/Empty.astro';
 import { NAV } from '../../ui/nav.ts';
+import { zhRound } from '../../core/zh-round.ts';
+import calendar from '../../../content/zh/calendar.json';
 import { getCollection } from 'astro:content';
-const lessons = (await getCollection('zhLessons')).map(({ id, data }) => ({ id, ...data })).sort((a, b) => b.date.localeCompare(a.date) || b.n - a.n);
+const lessons = (await getCollection('zhLessons')).map(({ id, data }) => ({ id, ...data, round: zhRound(data.n, calendar.terms) })).sort((a, b) => b.date.localeCompare(a.date) || b.n - a.n);
 const months = [...new Set(lessons.map((l) => l.date.slice(0, 7)))].sort().reverse();
-const hay = (l: typeof lessons[number]) => [l.date, l.theme, `${l.n}회`, ...l.items.flatMap((i) => [i.gr, i.zh, i.py, i.ko, i.fix ? `${i.fix.bad} ${i.fix.good}` : '']), ...l.words].join(' ');
+const hay = (l: typeof lessons[number]) => [l.date, l.theme, l.round.label, ...l.items.flatMap((i) => [i.gr, i.zh, i.py, i.ko, i.fix ? `${i.fix.bad} ${i.fix.good}` : '']), ...l.words].join(' ');
 ---
 <Base title="수업 기록" domain="zh" nav={[...NAV.zh]}>
   <div class="page-head"><h1>수업 기록</h1><span class="sub"><span data-count>{lessons.length}</span>회</span></div>
@@ -14,7 +16,7 @@ const hay = (l: typeof lessons[number]) => [l.date, l.theme, `${l.n}회`, ...l.i
     <Search placeholder="한자 · 병음 · 뜻 · 어법 · 회차 검색" selects={[{ key: 'month', label: '월', options: months.map((m) => [m, `${Number(m.slice(5))}월`]) }]} />
     {lessons.map((l) => (
       <details class="lesson" id={l.id} data-hay={hay(l)} data-month={l.date.slice(0, 7)}>
-        <summary><strong>{l.date} ({l.day})</strong><span class="chip chip-domain">{l.n}회 · {l.pct}%</span><span class="theme">{l.theme}</span>{l.items.some((i) => i.fix) && <span class="chip chip-red">교정 {l.items.filter((i) => i.fix).length}</span>}</summary>
+        <summary><strong>{l.date} ({l.day})</strong><span class:list={['chip', l.round.renewed ? 'chip-renewed' : 'chip-domain']}>{l.round.label} · {l.round.term?.total ? Math.round(l.round.number * 100 / l.round.term.total) : l.pct}%</span><span class="theme">{l.theme}</span>{l.items.some((i) => i.fix) && <span class="chip chip-red">교정 {l.items.filter((i) => i.fix).length}</span>}</summary>
         <div class="body">
           {l.items.map((it) => (
             <div class="sent">

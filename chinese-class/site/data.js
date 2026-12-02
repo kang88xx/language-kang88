@@ -6,10 +6,10 @@
 const PROGRESS = { done: 123, total: 230, start: "2026-04-07", end: "2027-05-03", updated: "2026-12-02",
   att: 123, abs: 6, cancel: 6, pp: 18, rp: 1 };
 
-// 수강권 목록. first = 그 수강권 1회의 누적 회차 (메일상 회차 = n - first + 1). 다음 수강권을 추가할 때 여기에 한 줄 추가
+// 수강권 목록. first = 그 수강권 1회의 누적 회차 (메일상 회차 = n - first + 1). total = 해당 수강권의 신청 횟수. 재등록하면 한 줄 추가
 const TERMS = [
-  { start: "2026-04-07", end: "2026-10-30", first: 1 },
-  { start: "2026-11-10", end: "2027-05-03", first: 111 }
+  { start: "2026-04-07", end: "2026-10-30", first: 1, total: 120 },
+  { start: "2026-11-10", end: "2027-05-03", first: 111, total: 120 }
 ];
 
 // 출석 달력 (공식 홈페이지 기준). key = "YYYY-MM", blanks = 1일의 요일(일=0), att = {일: 누적회차},

@@ -88,6 +88,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 28px 20px 40px; min-widt
 .chip { display: inline-block; padding: 3px 8px; border-radius: 5px; background: var(--surface-2); font-size: .73rem; color: var(--on-surface-2); }
 .chip-domain { background: var(--domain-soft); color: var(--domain); }
 .chip-green { background: var(--green-soft); color: var(--green); }
+.chip-renewed, .cal-grid .d.att.renewed { background: var(--purple-soft); color: var(--purple); }
+.renewal-label, .cal-grid .round.renewed { color: var(--purple); }
 .chip-red { background: var(--red-soft); color: var(--red); }
 .chip-yellow { background: var(--yellow-soft); color: var(--yellow); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }

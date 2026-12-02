@@ -86,6 +86,10 @@ console.log(`페이지 ${routes.length}개 × 폭 ${WIDTHS.length}개`);
     id: name.slice(0, -5),
     ...JSON.parse(readFileSync(join(content, 'lessons', name), 'utf8')),
   }));
+  const terms = calendar.terms ?? [];
+  const termFor = (n) => [...terms].reverse().find((term) => term.first <= n);
+  const displayedRound = (n) => n - (termFor(n)?.first ?? 1) + 1;
+  const renewedLessons = lessons.filter((lesson) => terms.indexOf(termFor(lesson.n)) > 0);
   const pendingRounds = new Set(calendar.months.flatMap((month) => month.undated ?? []));
   const pendingLessons = lessons.filter((lesson) => pendingRounds.has(lesson.n));
   const t = await open(375);
@@ -97,16 +101,35 @@ console.log(`페이지 ${routes.length}개 × 폭 ${WIDTHS.length}개`);
     expect(exists && await link.isVisible(), where, '기록일 달력에서 수업 링크를 찾을 수 없음');
     if (!exists) continue;
     const label = await link.getAttribute('aria-label') ?? '';
-    expect(label.includes('수업 기록') && label.includes(`${lesson.n}회`) && label.includes(lesson.date), where, '기록 날짜와 회차가 접근성 이름에 없음');
+    expect(label.includes('수업 기록') && label.includes(`${displayedRound(lesson.n)}회`) && label.includes(lesson.date), where, '기록 날짜와 회차가 접근성 이름에 없음');
     const day = link.locator('xpath=ancestor::*[@data-date][1]');
     expect(await day.getAttribute('data-date') === lesson.date, where, '수업 기록일과 달력 날짜가 다름');
     const month = calendar.months.find((entry) => entry.key === lesson.date.slice(0, 7));
     const confirmed = month?.att[String(Number(lesson.date.slice(-2)))];
     expect(await day.evaluate((el) => el.classList.contains('att')) === Boolean(confirmed), where, '공식 출석과 미확인 기록의 표시가 구분되지 않음');
   }
+  const purple = await t.page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--purple)';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  for (const lesson of renewedLessons) {
+    const link = t.page.locator(`.cal-grid a[href="/zh/lessons/#${lesson.id}"]`);
+    if (await link.count() !== 1) {
+      expect(false, '재등록 달력', `${lesson.n}회 링크가 없음`);
+      continue;
+    }
+    expect((await link.textContent()).trim() === `${displayedRound(lesson.n)}회`, '재등록 회차', '수강권 기준 회차가 아님');
+    expect(await link.evaluate((el) => el.classList.contains('renewed')), '재등록 색상', '재등록 표시가 없음');
+    expect(await link.evaluate((el) => getComputedStyle(el).color) === purple, '재등록 색상', '확정 출석을 포함한 재등록 회차가 보라색이어야 함');
+    expect(await link.evaluate((el) => el.classList.contains('pending')) === pendingRounds.has(lesson.n), '출석 확인', '공식 출석 확인 상태가 달라짐');
+  }
   // 같은 날 여러 수업과 최신 수업은 각각 클릭하여 해당 기록이 펼쳐지는지 확인한다.
   const latest = [...lessons].sort((a, b) => b.n - a.n)[0];
-  const targets = lessons.filter((lesson) => lesson.n === latest?.n || lessons.some((other) => other.n !== lesson.n && other.date === lesson.date));
+  const targets = lessons.filter((lesson) => lesson.n === latest?.n || terms.some((term) => term.first === lesson.n) || lessons.some((other) => other.n !== lesson.n && other.date === lesson.date));
   for (const lesson of targets) {
     await t.go('/zh/');
     const link = t.page.locator(`.cal-grid a[href="/zh/lessons/#${lesson.id}"]`);
@@ -116,7 +139,16 @@ console.log(`페이지 ${routes.length}개 × 폭 ${WIDTHS.length}개`);
     await link.click();
     await t.page.waitForURL(`**/zh/lessons/#${lesson.id}`);
     const record = t.page.locator(`details[id="${lesson.id}"]`);
-    expect(await record.evaluate((el) => el.open) && (await record.locator('summary').textContent()).includes(`${lesson.n}회`), `달력 이동 ${lesson.n}회`, '해당 수업 기록이 펼쳐지지 않음');
+    expect(await record.evaluate((el) => el.open) && (await record.locator('summary').textContent()).includes(`${displayedRound(lesson.n)}회`), `달력 이동 ${lesson.n}회`, '해당 수업 기록이 펼쳐지지 않음');
+  }
+  if (renewedLessons.length) {
+    await t.go('/zh/lessons/');
+    const first = renewedLessons.reduce((a, b) => a.n < b.n ? a : b);
+    const label = `재등록 ${displayedRound(first.n)}회`;
+    const record = t.page.locator(`details[id="${first.id}"]`);
+    expect((await record.locator('summary').textContent()).includes(label), '재등록 수업 기록', '재등록 첫 수업에 1회가 표시되지 않음');
+    await t.page.fill('input[type="search"]', label);
+    expect(await record.isVisible(), '재등록 회차 검색', '표시된 재등록 회차로 검색되지 않음');
   }
   expect(t.errors.length === 0, '중국어 달력', `콘솔 오류: ${t.errors.join(' | ')}`);
   await t.close();

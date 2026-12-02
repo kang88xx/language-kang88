@@ -1,9 +1,10 @@
 /** chinese-class/site/data.js 의 원본 구조 → content/zh 파일 내용. 파일 입출력은 import-chinese-class.mjs 가 맡고, 여기는 순수 변환만 한다. */
+import type { ZhTerm } from '../src/core/zh-round.ts';
 import { shortHash } from '../src/core/hash.ts';
 
 export interface SrcItem { gr?: string; zh?: string; py?: string; ko?: string; fix?: { bad: string; good: string } }
 export interface SrcLesson { date: string; day: string; n: number; pct?: number; theme: string; items: SrcItem[]; words?: string[] }
-export interface SrcData { PROGRESS: { done: number; total: number; [key: string]: unknown }; TERMS?: Array<{ start: string; end: string; first: number }>; CAL: unknown[]; LESSONS: SrcLesson[]; VOCAB: Array<[date: string, zh: string, py: string, ko: string]> }
+export interface SrcData { PROGRESS: { done: number; total: number; [key: string]: unknown }; TERMS?: ZhTerm[]; CAL: unknown[]; LESSONS: SrcLesson[]; VOCAB: Array<[date: string, zh: string, py: string, ko: string]> }
 export interface VocabEntry { id: string; date: string; zh: string; py: string; ko: string }
 
 const DAY = 86_400_000;

@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { NAV } from '../../ui/nav.ts';
 import { getCollection } from 'astro:content';
 import cal from '../../../content/zh/calendar.json';
-import type { SrcData } from '../../../scripts/zh-import.ts';
+import { zhRound, type ZhTerm } from '../../core/zh-round.ts';
 const [lessons, vocab, fixes] = await Promise.all([getCollection('zhLessons'), getCollection('zhVocab'), getCollection('zhFixes')]);
 const p = cal.progress;
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -18,8 +18,10 @@ for (const month of months) {
     if (lesson) recordedByDate.set(lesson.data.date, [...(recordedByDate.get(lesson.data.date) ?? []), n]);
   }
 }
-const { terms = [] } = cal as { terms?: SrcData['TERMS'] };
-const renewal = terms.length > 1 ? terms.at(-1) : undefined;
+const { terms = [] } = cal as { terms?: ZhTerm[] };
+const current = zhRound(p.done, terms);
+const total = current.term?.total ?? (p.total - (current.term?.first ?? 1) + 1);
+const pct = Math.round(current.number * 100 / total);
 const cls = (m: Month, d: number) => {
   const att = m.att[String(d)];
   if (att) return ['att', att] as const;
@@ -29,7 +31,8 @@ const cls = (m: Month, d: number) => {
   if (m.rp.includes(d)) return ['rp', '정규연기'] as const;
   return ['', ''] as const;
 };
-const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b.date.localeCompare(a.date) || b.n - a.n).slice(0, 3);
+const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b.date.localeCompare(a.date) || b.n - a.n).slice(0, 3)
+  .map((lesson) => ({ ...lesson, round: zhRound(lesson.n, terms) }));
 ---
 <Base title="중국어" domain="zh" nav={[...NAV.zh]}>
   <div class="page-head dashboard-intro">
@@ -38,13 +41,12 @@ const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b
   </div>
 
   <section class="study-panel course-overview" aria-labelledby="course-title">
-    <div class="course-progress">
-      <span class="eyebrow">나의 수업</span>
+    <div class:list={['course-progress', { renewed: current.renewed }]}>
+      <span class="eyebrow">{current.renewed ? '재등록 수강권' : '나의 수업'}</span>
       <h2 id="course-title">맛있는 비즈니스 중국어 <span>LEVEL 4</span></h2>
-      <p class="small muted">{p.start} ~ {p.end}</p>
-      {renewal && <p class="small">재등록 수강권 · {renewal.start} 시작 · {p.done - renewal.first + 1} / {p.total - renewal.first + 1}회</p>}
-      <div class="progress-label"><span><strong>{p.done}</strong> / {p.total}회</span><span>진도 {p.pct}%</span></div>
-      <progress value={p.done} max={p.total} aria-label={`수업 진도 ${p.pct}%`}>{p.pct}%</progress>
+      <p class="small muted">{current.term?.start ?? p.start} ~ {current.term?.end ?? p.end}</p>
+      <div class="progress-label"><span><strong>{current.number}</strong> / {total}회</span><span>진도 {pct}%</span></div>
+      <progress value={current.number} max={total} aria-label={`수업 진도 ${pct}%`}>{pct}%</progress>
     </div>
     <div class="review-entry">
       <span class="small muted">복습 대기</span>
@@ -54,7 +56,7 @@ const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b
   </section>
 
   <div class="stats domain-stats">
-    <div class="card stat"><span class="l">출석</span><span class="v">{p.att}<small>회</small></span><span class="small muted">결석 {p.abs} · 휴강 {p.cancel}</span></div>
+    <div class="card stat"><span class="l">누적 출석</span><span class="v">{p.att}<small>회</small></span><span class="small muted">결석 {p.abs} · 휴강 {p.cancel}</span></div>
     <a class="card stat link" href="/zh/vocab/"><span class="l">누적 단어</span><span class="v">{vocab.length}<small>개</small></span><span class="small stat-link">단어장 보기 <span aria-hidden="true">→</span></span></a>
     <a class="card stat link" href="/zh/fixes/"><span class="l">교정 표현</span><span class="v">{fixes.length}<small>건</small></span><span class="small stat-link">교정노트 보기 <span aria-hidden="true">→</span></span></a>
   </div>
@@ -63,7 +65,7 @@ const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b
     <div class="section-head"><h2 id="recent-lessons-title">최근 수업</h2><a class="text-link" href="/zh/lessons/">전체 보기 <span aria-hidden="true">→</span></a></div>
     <div class="grid recent-lessons">
       {latest.map((l) => <a class="card link lesson-preview" href={`/zh/lessons/#${l.id}`}>
-        <div class="lesson-meta"><span>{l.date} ({l.day})</span><span>{l.n}회</span></div>
+        <div class="lesson-meta"><span>{l.date} ({l.day})</span><span class:list={{ "renewal-label": l.round.renewed }}>{l.round.label}</span></div>
         <h3>{l.theme}</h3>
         <span class="small stat-link">수업 복습하기 <span aria-hidden="true">→</span></span>
       </a>)}
@@ -72,8 +74,8 @@ const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b
 
   <section class="dashboard-section" aria-labelledby="attendance-title">
     <div class="section-head"><h2 id="attendance-title">출석 달력</h2></div>
-    <p class="small muted">회차를 누르면 수업 기록이 열립니다. 공식 출석일을 확인 중인 수업은 강사평 수신일에 점선으로 표시합니다.</p>
-    <div class="legend"><span><i style="background:var(--blue-cont)"></i>공식 출석일</span><span><i class="record-key"></i>강사평 수신일</span><span><i style="background:var(--red-cont)"></i>결석</span><span><i style="background:var(--surface-3)"></i>휴강</span><span><i style="background:var(--yellow-cont)"></i>연기</span></div>
+    <p class="small muted">보라색은 재등록 후 회차입니다. 회차를 누르면 수업 기록이 열립니다.</p>
+    <div class="legend"><span><i style="background:var(--blue-cont)"></i>첫 수강</span><span><i style="background:var(--purple-cont)"></i>재등록</span><span><i class="record-key"></i>점선 · 강사평 수신일(출석일 미확인)</span><span><i style="background:var(--red-cont)"></i>결석</span><span><i style="background:var(--surface-3)"></i>휴강</span><span><i style="background:var(--yellow-cont)"></i>연기</span></div>
     <div class="cal-months">
       {[...months].reverse().map((m) => (
         <div class="cal"><h3>{m.name}</h3>
@@ -86,16 +88,17 @@ const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b
               const [status, label] = cls(m, day);
               const recorded = recordedByDate.get(date) ?? [];
               const rounds = status === 'att' ? [label, ...recorded] : recorded;
-              return <div class:list={['d', status, { recorded: recorded.length && !status }]} data-date={date}>
+              return <div class:list={['d', status, { recorded: recorded.length && !status, renewed: status === 'att' && zhRound(label, terms).renewed }]} data-date={date}>
                 <time datetime={date} title={`${date} ${status === 'att' ? '출석' : label}`.trim()}>{day}</time>
                 {rounds.map((n) => {
                   const lesson = byRound.get(n);
                   const pending = n !== m.att[day];
                   const description = pending ? '강사평 수신일 · 공식 출석일 미확인' : '공식 출석일';
-                  const name = `${date} ${description} · ${n}회 수업 기록`;
+                  const round = zhRound(n, terms);
+                  const name = `${date} ${description} · ${round.label} 수업 기록`;
                   return lesson
-                    ? <a href={`/zh/lessons/#${lesson.id}`} class:list={['round', { pending }]} aria-label={name} title={name}>{n}회</a>
-                    : <span>{n}회</span>;
+                    ? <a href={`/zh/lessons/#${lesson.id}`} class:list={['round', { pending, renewed: round.renewed }]} aria-label={name} title={name}>{round.number}회</a>
+                    : <span>{round.number}회</span>;
                 })}
               </div>;
             })}
@@ -111,6 +114,7 @@ const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b
   .dashboard-intro { justify-content: space-between; align-items: center; }
   .dashboard-intro p { margin: 8px 0 0; }
   .course-overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; padding: 28px; margin-bottom: 20px; }
+  .course-progress.renewed { --domain: var(--purple); }
   .course-progress h2 { margin: 8px 0; font-size: 1.3rem; }
   .course-progress h2 span { display: inline-block; font-size: .8rem; font-weight: 500; color: var(--on-surface-3); }
   .progress-label { display: flex; justify-content: space-between; gap: 12px; margin: 24px 0 8px; font-size: .85rem; color: var(--on-surface-3); }
