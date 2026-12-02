@@ -1,16 +1,16 @@
-/** ../Chinese-class/site/data.js 의 원본 구조 → content/zh 파일 내용. 파일 입출력은 import-chinese-class.mjs 가 맡고, 여기는 순수 변환만 한다. */
+/** chinese-class/site/data.js 의 원본 구조 → content/zh 파일 내용. 파일 입출력은 import-chinese-class.mjs 가 맡고, 여기는 순수 변환만 한다. */
 import { shortHash } from '../src/core/hash.ts';
 
 export interface SrcItem { gr?: string; zh?: string; py?: string; ko?: string; fix?: { bad: string; good: string } }
-export interface SrcLesson { date: string; day: string; n: number; pct: number; theme: string; items: SrcItem[]; words?: string[] }
-export interface SrcData { PROGRESS: unknown; CAL: unknown[]; LESSONS: SrcLesson[]; VOCAB: Array<[md: string, zh: string, py: string, ko: string]> }
+export interface SrcLesson { date: string; day: string; n: number; pct?: number; theme: string; items: SrcItem[]; words?: string[] }
+export interface SrcData { PROGRESS: { done: number; total: number; [key: string]: unknown }; TERMS?: Array<{ start: string; end: string; first: number }>; CAL: unknown[]; LESSONS: SrcLesson[]; VOCAB: Array<[date: string, zh: string, py: string, ko: string]> }
 export interface VocabEntry { id: string; date: string; zh: string; py: string; ko: string }
 
 const DAY = 86_400_000;
 const shift = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
 
 /**
- * VOCAB 은 [MM-DD, …] 라 연도가 없다. 최신순으로 정렬돼 있으므로 뒤로 가다 월일이 커지는 곳에서 해가 바뀐다.
+ * VOCAB 의 YYYY-MM-DD 날짜를 그대로 쓰고, 이전 MM-DD 형식은 최신순의 월일 변화로 연도를 추론한다.
  * 수강이 해를 넘겨도(2026-11 ~ 2027-05) 날짜와, 날짜로 만드는 카드 ID 가 틀어지지 않게 한다.
  */
 export function inferVocabDates(mds: string[], latestLesson: string): string[] {
@@ -19,8 +19,12 @@ export function inferVocabDates(mds: string[], latestLesson: string): string[] {
   const limit = shift(latestLesson, 7);
   let year = Number(limit.slice(0, 4));
   return mds.map((md, i) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(md)) {
+      year = Number(md.slice(0, 4));
+      return md;
+    }
     if (i === 0) while (`${year}-${md}` > limit) year--;
-    else if (md > mds[i - 1]) year--;
+    else if (md > mds[i - 1].slice(-5)) year--;
     return `${year}-${md}`;
   });
 }
@@ -37,8 +41,9 @@ export function parseWord(s: string): { zh: string; py: string; ko: string } | n
 
 /** `prevVocab`: 지난번에 만든 vocab.json. 이미 있는 단어의 ID 를 유지하는 데 쓴다. */
 export function buildZhContent(data: SrcData, prevVocab: VocabEntry[] = []) {
+  const pct = (n: number) => Math.round(n * 100 / data.PROGRESS.total);
   const lessons = data.LESSONS.map((l) => ({
-    date: l.date, day: l.day, n: l.n, pct: l.pct, theme: l.theme,
+    date: l.date, day: l.day, n: l.n, pct: pct(l.n), theme: l.theme,
     items: l.items.map((it) => ({ gr: it.gr, zh: it.zh, py: it.py, ko: it.ko, ...(it.fix ? { fix: it.fix } : {}) })),
     words: l.words ?? [],
   }));
@@ -79,5 +84,5 @@ export function buildZhContent(data: SrcData, prevVocab: VocabEntry[] = []) {
     if (old && old !== v.id && before.get(v.zh) === 1 && now.get(v.zh) === 1) { kept.push(`${v.zh} ${old} (원본 날짜 ${v.date})`); v.id = old; }
   }
 
-  return { lessons, vocab, fixes, calendar: { progress: data.PROGRESS, months: data.CAL }, added, unparsed, kept };
+  return { lessons, vocab, fixes, calendar: { progress: { ...data.PROGRESS, pct: pct(data.PROGRESS.done) }, months: data.CAL, ...(data.TERMS ? { terms: data.TERMS } : {}) }, added, unparsed, kept };
 }

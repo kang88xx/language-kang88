@@ -29,3 +29,9 @@ pnpm-debug.log*
 
 # omx / omc runtime state
 .omx/
+
+# Keep personal class notes, mail tooling and the history backup local.
+/chinese-class/*
+!/chinese-class/site/
+/chinese-class/site/*
+!/chinese-class/site/data.js

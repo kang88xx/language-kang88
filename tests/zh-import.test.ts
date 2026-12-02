@@ -28,7 +28,7 @@ test('parseWord reads "한자 병음 뜻" and drops a leading [tag]', () => {
 });
 
 const src = (over: Partial<SrcData> = {}): SrcData => ({
-  PROGRESS: { done: 2 }, CAL: [],
+  PROGRESS: { done: 2, total: 100 }, CAL: [],
   LESSONS: [
     { date: '2027-01-05', day: '화', n: 2, pct: 2, theme: 't2', items: [{ gr: 'g', zh: '乙', py: 'yǐ', ko: '을.' }], words: ['一旦 yídàn 일단 ~하면', '[1/5] 新 xīn 새롭다'] },
     { date: '2026-12-30', day: '수', n: 1, pct: 1, theme: 't1', items: [{ ko: '창문은 擦 를 쓴다.', fix: { bad: '打扫窗户', good: '擦窗户' } }] },
@@ -47,7 +47,7 @@ test('buildZhContent: stable ids, year crossing, and vocab filled in from lesson
   assert.deepEqual(fixes, [{ id: `2026-12-30-${shortHash('打扫窗户')}`, date: '2026-12-30', n: 1, wrong: '打扫窗户', right: '擦窗户', note: '창문은 擦 를 쓴다.' }]);
   assert.deepEqual(lessons[1].items, [{ gr: undefined, zh: undefined, py: undefined, ko: '창문은 擦 를 쓴다.', fix: { bad: '打扫窗户', good: '擦窗户' } }]);
   assert.deepEqual(lessons[1].words, []);
-  assert.deepEqual(calendar, { progress: { done: 2 }, months: [] });
+  assert.deepEqual(calendar, { progress: { done: 2, total: 100, pct: 2 }, months: [] });
 });
 
 test('buildZhContent refuses to guess years when VOCAB is not newest-first', () => {
@@ -78,4 +78,26 @@ test('re-import keeps the id of a word already imported, even if its date moved 
   // 같은 한자가 두 번 있으면 어느 쪽인지 알 수 없으므로 손대지 않는다
   const twice = src({ VOCAB: [['01-05', '新', 'xīn', '새롭다'], ['12-30', '新', 'xīn', '새롭다(복습)']] });
   assert.deepEqual(buildZhContent(twice, first).vocab.filter((v) => v.zh === '新').map((v) => v.id), [`2027-01-05-${shortHash('新')}`, `2026-12-30-${shortHash('新')}`]);
+});
+
+test('current source without pct derives progress and preserves terms and undated attendance', () => {
+  const input = src({
+    PROGRESS: { done: 123, total: 230 },
+    TERMS: [{ start: '2026-11-10', end: '2027-05-03', first: 111 }],
+    CAL: [{ key: '2026-12', att: {}, undated: [123] }],
+    LESSONS: [{ date: '2026-12-02', day: '수', n: 123, theme: '수업', items: [] }],
+    VOCAB: [],
+  });
+  const result = buildZhContent(input);
+  assert.equal(result.lessons[0].pct, 53);
+  assert.deepEqual(result.calendar.progress, { done: 123, total: 230, pct: 53 });
+  assert.deepEqual(result.calendar.terms, input.TERMS);
+  assert.deepEqual(result.calendar.months, input.CAL);
+});
+
+test('vocab dates preserve explicit years and anchor older month-day records', () => {
+  assert.deepEqual(inferVocabDates(['2026-12-02', '2026-11-30', '2026-04-07'], '2026-12-02'), ['2026-12-02', '2026-11-30', '2026-04-07']);
+  assert.deepEqual(inferVocabDates(['2027-01-05', '12-30', '11-10'], '2027-01-05'), ['2027-01-05', '2026-12-30', '2026-11-10']);
+  const result = buildZhContent(src({ VOCAB: [['2027-01-05', '新', 'xīn', '새롭다'], ['2026-12-30', '旧', 'jiù', '낡다']] }));
+  assert.equal(result.vocab.find((v) => v.zh === '旧')?.id, `2026-12-30-${shortHash('旧')}`);
 });

@@ -2,13 +2,13 @@
  "date": "2026-08-28",
  "day": "금",
  "n": 77,
- "pct": 64,
+ "pct": 33,
  "theme": "越 A 越 B · 환경 표현",
  "items": [
   {
    "gr": "越 A 越 B",
    "zh": "越放松越懒，越忙感觉时间越不够用。",
-   "py": "yuè fàngsōng yuè lǎn, yuè máng gǎnjué shíjiān yuè bùgòu yòng.",
+   "py": "yuè fàngsōng yuè lǎn, yuè máng gǎnjué shíjiān yuè búgòu yòng.",
    "ko": "쉴수록 게을러지고, 바쁠수록 시간이 부족하게 느껴진다."
   },
   {
@@ -20,6 +20,6 @@
  "words": [
   "空虚 kōngxū 공허하다, 허전하다",
   "尼泊尔 Níbó'ěr 네팔",
-  "山洪 shānhóng 산사태, 산지 급류"
+  "山洪 shānhóng 산지 급류·산간 돌발 홍수 (강사평 표기 '산사태'는 부정확 — 산사태는 山体滑坡 shāntǐ huápō)"
  ]
 }

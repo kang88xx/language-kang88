@@ -12,26 +12,29 @@ npm run build && npm run preview
 npm test                     # 단위 테스트 + content 정합성 (node --test, TS 직접 실행)
 npm run check                # astro check 타입 검사
 npm run check:ui             # 빌드 결과 화면 점검 (Playwright). 먼저 npm run build
-npm run import:zh            # ../Chinese-class/site/data.js → content/zh/*.json 재이관 (원본은 읽기만)
+npm run import:zh            # chinese-class/site/data.js → content/zh/*.json
 ```
 
 ## 구조
 
-- `content/` 원본 데이터. `zh/` 는 import 스크립트 산출물(단 `zh/cards.json` 은 손으로 관리), `en/` 과 `interview/questions/*.md` 는 손으로 편집.
+- `chinese-class/`에서 중국어 수업 원본과 작업 기록을 관리합니다. 공개 저장소에는 사이트 생성에 쓰는 `chinese-class/site/data.js`를 포함합니다. 수업 색인, 메일 도구, 원본 검사 코드, 수업 노트, 누적 자료와 이전 Git 이력은 로컬 작업 폴더에 보관합니다.
+- `content/` 학습 콘텐츠. `zh/` 는 import 스크립트 산출물(단 `zh/cards.json` 은 손으로 관리), `en/` 과 `interview/questions/*.md` 는 손으로 편집.
 - `src/core/` DOM 없는 엔진: `srs.ts`(SM-2 변형), `storage.ts`(localStorage v1 + 내보내기/병합 + 백업 알림), `progress.ts`(스트릭·히트맵), `search.ts`(성조 무시 검색), `audio.ts`(TTS·녹음), `convert.ts`(콘텐츠 → 카드), `notes.ts`(수업 노트의 번역/해설 분리).
 - `src/modules/` 브라우저 섬: `review.ts` 플래시카드, `practice.ts` 면접 연습, `answers.ts` 답변 버전, `filter.ts` 목록 검색, `settings.ts`, `shadowing.ts`, `hub.ts`.
 - `src/pages/` 라우트, `src/ui/` 공통 컴포넌트, `src/styles/tokens.css` 디자인 토큰(기존 중국어 사이트 승계, 다크 모드 포함).
 
 ## 중국어 수업 추가
 
-원본은 `../Chinese-class` 이고 이 저장소에서는 고치지 않습니다. 새 수업이 원본에 들어오면:
+2026-12-02에 중국어 작업을 이 프로젝트의 `chinese-class/`로 통합했습니다. 로컬 작업 지침 `chinese-class/README.md`에 수업 색인·과정 정보·중복 메일 처리·출석 기록 규칙이 있습니다. 다음 명령은 Language 루트에서 실행합니다.
 
-1. `npm run import:zh` — 바뀐 수업의 카드 앞면이 출력됩니다.
-2. 앞면을 훑어봅니다. 수업 노트 `ko` 는 "번역. 해설 / 해설" 한 덩어리라, 중국어 문장 수만큼의 한국어 문장을 번역(앞면)으로 자동 분리합니다. 번역이 잘렸거나 `⚠` 가 붙은 카드만 `content/zh/cards.json` 에 적습니다.
-   - `{ "id": "sentence:<date>-<hash>", "tr": "ko 의 앞부분 그대로, 번역이 끝나는 곳까지" }` — 분리 위치만 바로잡을 때
-   - `{ "id": "sentence:…", "front": "새 앞면" }` — 번역이 중국어 일부를 빠뜨렸거나 정답 한자가 드러날 때
-   - `{ "id": "fix:<date>-<hash>", "front": "한국어 뜻" }` — 교정 노트가 뜻이 아니라 어법 설명으로 시작할 때
-3. `npm test` — 카드 ID 중복, `cards.json` 의 짝·경계, 앞면의 한자 노출을 검사합니다.
+1. `python3 chinese-class/tools/fetch_mail.py --list`로 새 메일을 확인하고 `--date YYYY-MM-DD`로 해당 날짜의 본문을 조회합니다. Gmail 앱 비밀번호는 `CHINESE_CLASS_GMAIL_PW`, `~/.config/chinese-class/gmail-app-password`, macOS 키체인 `chinese-class-gmail` 순서로 찾습니다. 연결된 Gmail 도구로 같은 라벨을 조회할 수도 있습니다.
+2. 메일 회차로 중복을 확인한 뒤 `chinese-class/` 안의 `lessons/`, `cumulative/vocabulary.md`, `cumulative/grammar.md`, `README.md` 색인과 `site/data.js`를 함께 갱신합니다. 공식 출석일 미확인 회차는 `CAL.undated`에 기록합니다. 자세한 데이터 형식은 로컬 작업 폴더의 `chinese-class/site/README.md`를 따릅니다.
+3. `node --check chinese-class/site/data.js`와 `node --test chinese-class/site/tests/*.test.cjs`로 원본 정합성을 확인합니다.
+4. `npm run import:zh`를 실행하고 출력된 카드 앞면을 확인합니다. 수업 노트 `ko`는 번역과 해설을 함께 담고 있어 중국어 문장 수를 기준으로 앞면을 분리합니다. 보완할 카드는 `content/zh/cards.json`에 적습니다.
+   - `{ "id": "sentence:<date>-<hash>", "tr": "ko의 앞부분 그대로, 번역이 끝나는 곳까지" }`로 번역 경계를 지정합니다.
+   - `{ "id": "sentence:…", "front": "새 앞면" }`으로 문장 카드 앞면을 지정합니다.
+   - `{ "id": "fix:<date>-<hash>", "front": "한국어 뜻" }`으로 교정 카드 앞면을 지정합니다.
+5. `npm test`, `npm run check`, `npm run build`, `npm run check:ui`로 카드·타입·빌드·화면을 검증합니다.
 
 ## 진도 데이터
 

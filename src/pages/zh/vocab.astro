@@ -19,3 +19,8 @@ const months = [...new Set(vocab.map((v) => v.date.slice(0, 7)))].sort().reverse
   <script src="../../modules/filter.ts"></script>
   <script src="../../modules/tts.ts"></script>
 </Base>
+
+<style>
+  td { overflow-wrap: anywhere; }
+  td:first-child { white-space: nowrap; }
+</style>

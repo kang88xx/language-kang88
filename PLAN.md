@@ -1,6 +1,7 @@
 # Language — 개인 학습 사이트 설계 (영어 · 중국어 · 면접)
 
 작성일: 2026-11-03. 상태: 프로토타입 완성(0·1단계 + 2·3단계 뼈대). 실행·검증 방법은 README.md.
+갱신 2026-12-02: 중국어 수업 원본·수집 도구·작업 지침을 `chinese-class/`로 통합.
 갱신 2026-11-10: 중국어 카드 품질 개선(번역·해설 분리, 교정 카드 방향 전환), 수강 재등록 반영, 타입 검사·화면 점검 스크립트 추가.
 결정 사항: **Astro + TypeScript / 진도 저장은 localStorage + JSON 내보내기 / 기존 chinese.study.kang88.io 는 `/zh` 로 흡수.**
 
@@ -9,7 +10,7 @@
 - 개인용. 영어·중국어 학습과 개인 면접 준비를 한 사이트에서 관리한다.
 - 세 영역은 겉모습만 다르고 학습 원형이 같다: **항목(카드) → 복습 → 진도 기록**.
   따라서 사이트 3개가 아니라 **공통 엔진 1개 + 도메인 모듈 3개**로 만든다.
-- 기존 `Chinese-class/site`(바닐라 HTML/JS, Vercel)의 기능과 데이터를 손실 없이 `/zh` 로 가져온다.
+- 이관한 `chinese-class/site`(바닐라 HTML/JS, Vercel)의 기능과 데이터를 손실 없이 `/zh` 로 가져온다.
 
 ## 2. URL · 배포
 
@@ -39,9 +40,15 @@
 
 ```
 Language/
-├─ content/                       # 원본 데이터. git 관리
+├─ chinese-class/                 # 중국어 원본·수업 색인·메일 수집 도구
+│  ├─ lessons/                    # 월별·일별 수업 기록
+│  ├─ cumulative/                 # 누적 단어·어법
+│  ├─ tools/fetch_mail.py         # Gmail 강사평 조회
+│  ├─ site/                      # data.js·원본 검사·이전 화면
+│  └─ README.md                   # 수업 색인·전체 작업 절차
+├─ content/                       # 학습 콘텐츠. git 관리
 │  ├─ zh/                         # cards.json 만 사람이 편집, 나머지는 import 스크립트 산출물
-│  │  ├─ lessons/YYYY-MM-DD.json  # 수업 1회 (아래 §5)
+│  │  ├─ lessons/*.json          # 수업 1회, 같은 날짜는 회차 접미사 (아래 §5)
 │  │  ├─ vocab.json               # 누적 단어
 │  │  ├─ calendar.json            # 출석달력 (PROGRESS + CAL)
 │  │  ├─ fixes.json               # 교정노트 (✗ → ◯)
@@ -70,7 +77,7 @@ Language/
 │  ├─ layouts/
 │  └─ pages/                      # index, zh/, en/, interview/, settings
 ├─ scripts/
-│  ├─ import-chinese-class.mjs    # ../Chinese-class/site/data.js → content/zh (재실행 가능, 원본은 읽기만)
+│  ├─ import-chinese-class.mjs    # chinese-class/site/data.js → content/zh (재실행 가능)
 │  ├─ zh-import.ts                # 위 스크립트의 순수 변환부 (연도 추론, 단어 보충)
 │  └─ check-ui.mjs                # 빌드 결과 화면 점검 (Playwright)
 ├─ tests/
@@ -110,16 +117,16 @@ interface CardState { itemId: string; due: number; interval: number; ease: numbe
 - 모든 쓰기는 `storage.ts` 를 통해서만. 스키마 버전(`v1`)을 두고 마이그레이션 함수를 함께 둔다.
 - `/settings` 에서 전체 JSON 내보내기/가져오기(병합: ts 기준 최신 우선). 기기 간 동기화는 이 수동 방식으로 시작하고, 불편해지면 Supabase 로 `storage.ts` 어댑터만 교체한다.
 
-### 5.3 중국어 (`content/zh`) — 기존 `data.js` 와 1:1
+### 5.3 중국어 (`content/zh`) — `chinese-class/site/data.js`에서 생성
 
-- `lessons/YYYY-MM-DD.json`: `{ date, day, n, pct, theme, items: [{ gr, zh, py, ko }], words: string[] }` (현재 `LESSONS` 원소 그대로).
-- `vocab.json`: `[{ date, zh, py, ko }]` (현재 `VOCAB` 4-튜플을 객체로).
-- `calendar.json`: `{ progress: PROGRESS, months: CAL }`. 여러 수강권을 합칠 때는 `key` 를 `YYYY-MM` 으로 확장(기존 README 의 미해결 항목).
+- `lessons/*.json`: `{ date, day, n, pct, theme, items: [{ gr, zh, py, ko }], words: string[] }`. `LESSONS`의 회차별 기록을 보존하고 `pct`는 누적 회차 ÷ 전체 회차로 계산한다. 파일명은 `YYYY-MM-DD.json`이며 같은 날짜의 여러 회차는 `YYYY-MM-DD-n.json`으로 나눈다 (`n`은 누적 회차).
+- `vocab.json`: `[{ id, date, zh, py, ko }]`. `VOCAB` 4-튜플을 객체로 바꾸며 기존 복습 ID를 보존한다.
+- `calendar.json`: `{ progress: PROGRESS, months: CAL, terms: TERMS }`. 월 키는 `YYYY-MM`이며 출석일 미확인 회차는 `CAL.undated`에 둔다.
 - `fixes.json`: 원본 항목의 `fix: { bad, good }` 를 `{ id, date, n, wrong, right, note }` 로 뽑는다.
-- `vocab.json`: 원본 `VOCAB` 에 연도가 없어 최신순 정렬로 연도를 추론한다(해를 넘기는 수강 대비). 수업의 '오늘의 단어'에만 있고 `VOCAB` 에 빠진 단어는 import 가 채운다.
+- `vocab.json`: 원본 `VOCAB`의 `YYYY-MM-DD` 날짜를 사용한다. 이전 데이터의 연도 없는 날짜는 최신순 정렬로 연도를 추론한다. 수업의 '오늘의 단어'에만 있고 `VOCAB` 에 빠진 단어는 import 가 채운다.
 - 원본 `ko` 는 "번역. 해설 / 해설" 한 덩어리다. 카드에서는 `core/notes.ts` 가 중국어 문장 수만큼의 한국어 문장을 번역으로 보고 나머지를 해설로 나눈다. 자동 분리가 틀리거나 번역이 앞면으로 부족한 항목만 `cards.json` 에 적는다: `{ id: 'sentence:<date>-<hash>', tr?: 번역 경계(ko 의 앞부분 그대로), front?: 대신 쓸 앞면 }`, `{ id: 'fix:<date>-<hash>', front: 뜻 }`.
 - `toItems()`: 단어 → `vocab` 카드(front 한자, back 뜻, extra.pinyin), 문장 → `sentence` 카드(front 한국어 번역, back 중국어, 해설은 접어서), 교정 → `fix` 카드(front 한국어 뜻, back 바른 표현 + 틀렸던 표현. 뜻을 알 수 없으면 ✗ → ◯). 한자가 없는 항목(빈 메일의 `—`)은 카드로 만들지 않는다.
-- 수업 추가 절차: `npm run import:zh` → 출력되는 새 카드 앞면 확인 → 필요하면 `cards.json` 보완 → `npm test`(content 정합성 검사 포함).
+- 수업 추가 절차: `chinese-class/README.md`에 따라 메일 확인·수업 기록·누적 자료·원본 데이터 갱신 → 원본 검사 → `npm run import:zh` → 새 카드 앞면 확인·`cards.json` 보완 → 테스트·타입 검사·빌드·화면 검사. 명령은 루트 README에 있다.
 
 ### 5.4 영어 (`content/en`)
 
@@ -155,8 +162,8 @@ interface CardState { itemId: string; due: number; interval: number; ease: numbe
 
 ## 8. 미결 항목
 
-- ~~중국어 데이터의 지속 수집 경로~~ → 결정(2026-11-10): 재등록(2026-11-10 ~ 2027-05-03, 누적 회차로 이어 감). `Chinese-class` 는 계속 원본이며 **이 프로젝트에서 수정하지 않는다**. 새 수업은 `npm run import:zh` 로 가져오고, 이쪽에서 필요한 가공은 import 스크립트와 `content/zh/cards.json` 에 둔다.
-- `chinese.study.kang88.io` 는 기존 사이트가 아직 매일 갱신·배포 중이다. 리다이렉트로 넘길 시점은 미정.
+- 중국어 데이터의 지속 수집 경로 — 결정(2026-12-02): `chinese-class/`를 이 프로젝트의 원본 작업 폴더로 통합한다. 메일 수집·수업 정리·누적 자료·사이트 데이터 편집을 여기서 수행하고 `npm run import:zh`로 반영한다. 재등록 기간은 2026-11-10 ~ 2027-05-03이며 누적 회차를 이어 간다.
+- `chinese.study.kang88.io`의 도메인 이전·리다이렉트 활성화 시점은 별도 결정한다. 중국어 콘텐츠 작업은 Language에서 진행한다.
 - 홈 화면 설치(PWA): iOS Safari 는 일정 기간 방문이 없으면 사이트 저장소를 지울 수 있고 홈 화면 앱은 예외로 알려져 있으나, 홈 화면 앱은 Safari 와 저장소가 분리된다. 주 사용 기기를 정한 뒤 판단.
 - 영어 학습 소스가 무엇인지(교재·앱·회화 수업·기사) 정해지면 `content/en` 스키마와 입력 흐름을 조정.
 - 면접 종류(국내 이직, 영어 면접, 기술 면접 비중)에 따라 카테고리 확정.

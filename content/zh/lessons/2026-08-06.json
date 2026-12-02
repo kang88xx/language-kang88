@@ -2,7 +2,7 @@
  "date": "2026-08-06",
  "day": "목",
  "n": 66,
- "pct": 55,
+ "pct": 29,
  "theme": "고온·물가·통제",
  "items": [
   {
@@ -11,6 +11,7 @@
   },
   {
    "zh": "联合国说今年的高温只是个开始。",
+   "py": "Liánhéguó shuō jīnnián de gāowēn zhǐshì ge kāishǐ.",
    "ko": "UN은 올해 고온이 시작일 뿐이라고 했다."
   },
   {
@@ -20,7 +21,7 @@
   {
    "gr": "가능보어",
    "zh": "总统想控制房价，但是控制不了。",
-   "py": "zǒngtǒng xiǎng kòngzhì fángjià, dànshì kòngzhì bùliǎo.",
+   "py": "zǒngtǒng xiǎng kòngzhì fángjià, dànshì kòngzhì bu liǎo.",
    "ko": "대통령이 집값을 잡고 싶어 하지만 잡을 수 없다."
   }
  ],

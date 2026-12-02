@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { zhVocabItems, zhSentenceItems, zhFixItems, type ZhCard } from '../src/core/convert.ts';
 import { hasHan } from '../src/core/notes.ts';
+import vm from 'node:vm';
 import { shortHash } from '../src/core/hash.ts';
 
 const root = new URL('../content/zh/', import.meta.url);
@@ -50,4 +51,13 @@ test('every lesson word is in the vocab list', () => {
   const known: string[] = vocab.map((v: { zh: string }) => v.zh);
   const missing = lessons.flatMap((l) => (l.words as string[]).map((w) => w.replace(/^\[[^\]]*\]\s*/, '')).filter((w) => !known.some((zh) => w === zh || w.startsWith(`${zh} `))));
   assert.deepEqual(missing, []);
+});
+
+
+test('import retains every source lesson, including multiple lessons recorded on the same date', () => {
+  const code = readFileSync(new URL('../chinese-class/site/data.js', import.meta.url), 'utf8');
+  const source = vm.runInNewContext(`${code}\n;LESSONS`) as Array<{ date: string; n: number }>;
+  const expected = Array.from(source, (l) => `${l.date}:${l.n}`).sort();
+  assert.deepEqual(lessons.map((l) => `${l.date}:${l.n}`).sort(), expected);
+  assert.ok(lessons.every((l) => Number.isFinite(l.pct)));
 });

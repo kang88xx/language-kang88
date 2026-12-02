@@ -1,4 +1,4 @@
-// ../Chinese-class/site/data.js (PROGRESS, CAL, LESSONS, VOCAB) → content/zh/*.json
+// chinese-class/site/data.js (PROGRESS, CAL, LESSONS, VOCAB) → content/zh/*.json
 // 재실행 가능. 원본 폴더는 읽기만 한다. content/zh/cards.json(사람이 관리하는 카드 보조 정보)은 건드리지 않는다.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, unlinkSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,11 +11,11 @@ import { shortHash } from '../src/core/hash.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
-const src = process.argv[2] ?? join(root, '..', 'Chinese-class', 'site', 'data.js');
+const src = process.argv[2] ?? join(root, 'chinese-class', 'site', 'data.js');
 const out = join(root, 'content', 'zh');
 
 const code = readFileSync(src, 'utf8');
-const data = vm.runInNewContext(`${code}\n;({ PROGRESS, CAL, LESSONS, VOCAB })`, {}, { filename: src });
+const data = vm.runInNewContext(`${code}\n;({ PROGRESS, CAL, LESSONS, VOCAB, TERMS: typeof TERMS === "undefined" ? undefined : TERMS })`, {}, { filename: src });
 const vocabFile = join(out, 'vocab.json');
 const prevVocab = existsSync(vocabFile) ? JSON.parse(readFileSync(vocabFile, 'utf8')) : [];
 const { lessons, vocab, fixes, calendar, added, unparsed, kept } = buildZhContent(data, prevVocab);
@@ -24,9 +24,12 @@ const json = (x) => JSON.stringify(x, null, 1) + '\n';
 const lessonsDir = join(out, 'lessons');
 mkdirSync(lessonsDir, { recursive: true });
 const before = new Map(readdirSync(lessonsDir).filter((f) => f.endsWith('.json')).map((f) => [f, readFileSync(join(lessonsDir, f), 'utf8')]));
+const dateCounts = new Map();
+for (const l of lessons) dateCounts.set(l.date, (dateCounts.get(l.date) ?? 0) + 1);
 const changed = new Set(); // 새로 들어오거나 내용이 바뀐 수업 날짜
 for (const l of lessons) {
-  const file = `${l.date}.json`, text = json(l);
+  const file = dateCounts.get(l.date) > 1 ? `${l.date}-${l.n}.json` : `${l.date}.json`;
+  const text = json(l);
   if (before.get(file) !== text) { writeFileSync(join(lessonsDir, file), text); changed.add(l.date); }
   before.delete(file);
 }

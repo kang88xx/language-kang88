@@ -7,7 +7,7 @@ const [lessons, vocab, fixes] = await Promise.all([getCollection('zhLessons'), g
 const p = cal.progress;
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 // 달마다 att 의 키와 빈 배열이 달라 JSON 추론 타입으로는 다룰 수 없으므로 모양을 직접 적는다
-interface Month { name: string; blanks: number; days: number; att: Record<string, number>; abs: number[]; cancel: number[]; pp: number[]; rp: number[] }
+interface Month { name: string; blanks: number; days: number; att: Record<string, number>; abs: number[]; cancel: number[]; pp: number[]; rp: number[]; undated?: number[] }
 const months = cal.months as unknown as Month[];
 const cls = (m: Month, d: number) => {
   const att = m.att[String(d)];
@@ -18,7 +18,7 @@ const cls = (m: Month, d: number) => {
   if (m.rp.includes(d)) return ['rp', '정'] as const;
   return ['', ''] as const;
 };
-const latest = lessons.map((l) => l.data).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+const latest = lessons.map(({ id, data }) => ({ id, ...data })).sort((a, b) => b.date.localeCompare(a.date) || b.n - a.n).slice(0, 3);
 ---
 <Base title="중국어" domain="zh" nav={[...NAV.zh]}>
   <div class="page-head dashboard-intro">
@@ -50,7 +50,7 @@ const latest = lessons.map((l) => l.data).sort((a, b) => b.date.localeCompare(a.
   <section class="dashboard-section" aria-labelledby="recent-lessons-title">
     <div class="section-head"><h2 id="recent-lessons-title">최근 수업</h2><a class="text-link" href="/zh/lessons/">전체 보기 <span aria-hidden="true">→</span></a></div>
     <div class="grid recent-lessons">
-      {latest.map((l) => <a class="card link lesson-preview" href={`/zh/lessons/#${l.date}`}>
+      {latest.map((l) => <a class="card link lesson-preview" href={`/zh/lessons/#${l.id}`}>
         <div class="lesson-meta"><span>{l.date} ({l.day})</span><span>{l.n}회</span></div>
         <h3>{l.theme}</h3>
         <span class="small stat-link">수업 복습하기 <span aria-hidden="true">→</span></span>
@@ -69,6 +69,7 @@ const latest = lessons.map((l) => l.data).sort((a, b) => b.date.localeCompare(a.
             {Array.from({ length: m.blanks }, () => <span class="d blank"></span>)}
             {Array.from({ length: m.days }, (_, i) => { const d = i + 1; const [c, label] = cls(m, d); return <span class={`d ${c}`} title={`${d}일${label ? ` · ${label}` : ''}`}>{c === 'att' ? label : d}</span>; })}
           </div>
+          {!!m.undated?.length && <p class="small muted">출석일 미확인 · {m.undated.map((n) => `${n}회`).join(', ')}</p>}
         </div>
       ))}
     </div>
