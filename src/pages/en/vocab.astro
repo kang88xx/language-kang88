@@ -12,10 +12,27 @@ const tags = [...new Set(vocab.flatMap((v) => v.tags))].sort();
   <div data-filter-root>
     <Search placeholder="단어 · 뜻 · 예문 검색" selects={[{ key: 'tag', label: '태그', options: tags.map((t) => [t, t]) }]} />
     <table><thead><tr><th>단어</th><th>뜻</th><th>예문</th></tr></thead><tbody>
-      {vocab.map((v) => <tr data-hay={`${v.word} ${v.ipa ?? ''} ${v.ko} ${v.example ?? ''} ${v.tags.join(' ')}`} data-tag={v.tags[0] ?? ''}><td><strong lang="en">{v.word}</strong> <button class="icon-btn" data-say={v.word} data-lang="en-US" aria-label="듣기" style="width:28px;height:28px;font-size:.9rem">🔊</button>{v.ipa && <div class="py">{v.ipa}</div>}</td><td>{v.ko}<div class="chips" style="margin-top:4px">{v.tags.map((t) => <span class="chip">{t}</span>)}</div></td><td lang="en" class="small">{v.example}</td></tr>)}
+      {vocab.map((v) => <tr data-hay={`${v.word} ${v.ipa ?? ''} ${v.ko} ${v.example ?? ''} ${v.tags.join(' ')}`} data-tag={v.tags[0] ?? ''}>
+        <td>
+          <strong lang="en">{v.word}</strong>
+          <button class="icon-btn" data-say={v.word} data-lang="en-US" aria-label="단어 듣기" title="단어 듣기">🔊</button>
+          {v.ipa && <div class="py">{v.ipa}</div>}
+        </td>
+        <td>{v.ko}<div class="chips" style="margin-top:4px">{v.tags.map((t) => <span class="chip">{t}</span>)}</div></td>
+        <td class="small">
+          {v.example?.trim() && <>
+            <span lang="en">{v.example}</span>
+            <button class="icon-btn example-audio" data-say={v.example} data-lang="en-US" aria-label="예문 듣기" title="예문 듣기">🔊</button>
+          </>}
+        </td>
+      </tr>)}
     </tbody></table>
     <Empty />
   </div>
   <script src="../../modules/filter.ts"></script>
   <script src="../../modules/tts.ts"></script>
 </Base>
+<style>
+  .icon-btn { width: 28px; height: 28px; font-size: .9rem; }
+  .example-audio { display: inline-grid; vertical-align: middle; }
+</style>
